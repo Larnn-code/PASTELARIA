@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Pastelier{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block breadcrumbs %}Visão Geral{% endblock %}
+
+{% block content %}
+<style>
+  .dash-hero {
+    background: linear-gradient(135deg, rgba(107,127,89,0.10) 0%, transparent 60%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 40px;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+  }
+  .dash-hero h1 { font-size: 2rem; margin-bottom: 8px; }
+  .dash-hero p { color: var(--text-muted); font-size: 0.92rem; max-width: 560px; }
+  .hero-olive {
+    position: absolute; right: -40px; top: -40px;
+    width: 220px; height: 220px; border-radius: 50%;
+    background: radial-gradient(circle, var(--olive) 0%, transparent 70%);
+    opacity: 0.18; filter: blur(40px);
+  }
+
+  .quick-actions {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;
+    margin-bottom: 36px;
+  }
+  .qact {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 18px 20px;
+    text-decoration: none; color: var(--text);
+    display: flex; align-items: center; gap: 14px;
+    transition: var(--transition);
+  }
+  .qact:hover { border-color: var(--olive-light); transform: translateY(-2px); background: rgba(107,127,89,0.06); }
+  .qact .qicon { width: 40px; height: 40px; border-radius: 10px; background: rgba(107,127,89,0.12); display: grid; place-items: center; font-size: 1.1rem; }
+  .qact .qlabel { font-size: 0.85rem; font-weight: 500; }
+</style>
+
+<div class="dash-hero fade-in-up">
+  <div class="hero-olive"></div>
+  <span class="eyebrow">Bem-vindo de volta</span>
+  <h1>Visão Geral do Sistema</h1>
+  <p>Acompanhe em tempo real o fluxo de pedidos, vendas e operação da casa. Tudo sincronizado entre cozinha, salão e caixa.</p>
+</div>
+
+<div class="quick-actions fade-in-up delay-1">
+  <a href="{{ url_for('admin_cardapio') }}" class="qact"><div class="qicon">☰</div><div class="qlabel">Editar Cardápio</div></a>
+  <a href="{{ url_for('admin_mesas') }}" class="qact"><div class="qicon">◫</div><div class="qlabel">Gerenciar Mesas</div></a>
+  <a href="{{ url_for('admin_usuarios') }}" class="qact"><div class="qicon">◉</div><div class="qlabel">Usuários</div></a>
+  <a href="{{ url_for('admin_relatorios') }}" class="qact"><div class="qicon">◧</div><div class="qlabel">Relatórios</div></a>
+</div>
+
+<div class="stats-grid fade-in-up delay-2">
+  <div class="stat-card">
+    <div class="stat-icon">◫</div>
+    <div class="stat-value">{{ total_mesas }}</div>
+    <div class="stat-label">Mesas ativas</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background:rgba(234,179,8,0.12);">⊡</div>
+    <div class="stat-value" style="color:#fde047;">{{ pedidos_abertos }}</div>
+    <div class="stat-label">Pedidos em aberto</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background:rgba(34,197,94,0.12);">⚖</div>
+    <div class="stat-value" style="color:#86efac;">R$ {{ "%.2f"|format(vendas_hoje) }}</div>
+    <div class="stat-label">Vendas hoje</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon" style="background:rgba(139,92,246,0.12);">☰</div>
+    <div class="stat-value" style="color:#c4b5fd;">{{ total_produtos }}</div>
+    <div class="stat-label">Itens no cardápio</div>
+  </div>
+</div>
+
+<div class="grid-2 fade-in-up delay-3">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Pedidos Hoje</span><span class="badge badge-cream">{{ total_pedidos_hoje }} fechados</span></div>
+    <div class="card-body">
+      <p style="color:var(--text-muted);font-size:0.9rem;">Total acumulado de vendas finalizadas no dia. Acompanhe o ritmo da casa e identifique picos de demanda.</p>
+      <div style="margin-top:20px;font-size:2.4rem;font-family:'Playfair Display',serif;color:var(--cream);">R$ {{ "%.2f"|format(vendas_hoje) }}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">Status da Operação</span><span class="badge badge-olive">Online</span></div>
+    <div class="card-body">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
+          <span style="font-size:0.88rem;color:var(--text-muted);">Cozinha</span>
+          <span class="badge badge-success">Ativa</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
+          <span style="font-size:0.88rem;color:var(--text-muted);">Garçons</span>
+          <span class="badge badge-success">Ativa</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;">
+          <span style="font-size:0.88rem;color:var(--text-muted);">Caixa</span>
+          <span class="badge badge-success">Ativa</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

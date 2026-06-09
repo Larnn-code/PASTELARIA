@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Garçom · Pastelier{% endblock %}
+{% block page_title %}Painel do Garçom{% endblock %}
+{% block breadcrumbs %}Salão / Mesas{% endblock %}
+
+{% block content %}
+<style>
+  .map-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 16px;
+  }
+  .mesa-tile {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 20px; text-align: center; cursor: pointer;
+    transition: var(--transition); position: relative; overflow: hidden;
+  }
+  .mesa-tile:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: rgba(107,127,89,0.25); }
+  .mesa-tile.has-order { border-color: rgba(234,179,8,0.35); }
+  .mesa-tile.call { border-color: rgba(239,68,68,0.4); animation: pulseCall 2s infinite; }
+  .mesa-num { font-family: 'Playfair Display', serif; font-size: 1.6rem; color: var(--cream); margin-bottom: 8px; }
+  .mesa-info { font-size: 0.75rem; color: var(--text-muted); line-height: 1.5; }
+  .mesa-total { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--olive-bright); margin-top: 6px; }
+  .call-badge {
+    position: absolute; top: 8px; right: 8px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 700;
+    display: grid; place-items: center;
+  }
+  @keyframes pulseCall {
+    0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.3); }
+    70% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
+    100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+  }
+  .mesa-modal .order-detail { text-align: left; margin-top: 16px; }
+  .mesa-modal .detail-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem;
+  }
+  .mesa-modal .detail-row:last-child { border-bottom: none; }
+  .audio-alert { position: fixed; top: 18px; right: 18px; z-index: 50; display:none; align-items:center; gap:10px; background:var(--bg-card); border:1px solid var(--border); padding:12px 18px; border-radius:12px; box-shadow:var(--shadow); }
+  .audio-alert.show { display:flex; animation: fadeInUp 0.4s ease both; }
+</style>
+
+<div class="fade-in-up">
+  <span class="eyebrow">Operação em tempo real</span>
+  <h2 style="font-size:1.5rem;margin-bottom:20px;">Mapa do Salão</h2>
+</div>
+
+<div class="map-grid fade-in-up delay-1" id="mesas-grid">
+  <div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);">
+    <div style="font-size:2rem;margin-bottom:12px;">◐</div>
+    <p>Carregando mesas...</p>
+  </div>
+</div>
+
+<!-- Mesa Modal -->
+<div class="modal-overlay" id="mesa-modal" style="display:none;align-items:center;justify-content:center;padding:24px;">
+  <div class="modal-card" style="max-width:520px;">
+    <div class="modal-header"><h3>Mesa <span id="mm-num"></span></h3><button class="btn btn-icon btn-secondary" onclick="closeMesaModal()">×</button></div>
+    <div class="modal-body" id="mm-body">
+      <!-- dynamic -->
+    </div>
+  </div>
+</div>
+
+<div class="audio-alert" id="audio-alert">
+  <span style="font-size:1.2rem;">🔔</span>
+  <span style="font-size:0.85rem;color:var(--cream);">Nova atualização!</span>
+</div>
+
+<script>
+function closeMesaModal(){ document.getElementById('mesa-modal').style.display='none'; }
+document.getElementById('mesa-modal').addEventListener('click', e=>{ if(e.target.id==='mesa-modal') closeMesaModal(); });
+
+async function loadMesas() {
+  const grid = document.getElementById('mesas-grid');
+  try {
+    const res = await fetch('/api/garcom/mesas');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (!data.length) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);"><div style="font-size:2rem;margin-bottom:12px;">◐</div><p>Nenhuma mesa ativa cadastrada.</p></div>';
+      return;
+    }
+    grid.innerHTML = data.map(m => `
+      <div class="mesa-tile ${m.tem_pedido ? 'has-order' : ''} ${m.chamado ? 'call' : ''}" onclick="openMesa(${m.id})">
+        ${m.chamado ? '<div class="call-badge">!</div>' : ''}
+        <div class="mesa-num">${m.numero}</div>
+        <div class="mesa-info">
+          ${m.tem_pedido ? `${m.qtd_itens} item(s)<br>` : 'Livre<br>'}
+          ${m.chamado ? `<span style="color:#fca5a5;font-weight:600;">Chamado ${m.chamado_hora}</span>` : ''}
+        </div>
+        ${m.tem_pedido ? `<div class="mesa-total">R$ ${m.total.toFixed(2).replace('.',',')}</div>` : ''}
+      </div>
+    `).join('');
+  } catch (err) {
+    console.error('Erro carregando mesas:', err);
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);"><div style="font-size:2rem;margin-bottom:12px;">⚠</div><p>Erro ao carregar mesas.<br><span style="font-size:0.78rem;">${err.message}</span></p></div>`;
+  }
+}
+
+async function openMesa(id) {
+  try {
+    const res = await fetch('/api/garcom/pedido_mesa/'+id);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const res2 = await fetch('/api/garcom/mesas');
+    const mesas = await res2.json();
+    const mesa = mesas.find(m => m.id === id);
+    document.getElementById('mm-num').textContent = mesa ? mesa.numero : id;
+    let html = '';
+    if (mesa && mesa.chamado) {
+      html += `<div style="margin-bottom:16px;"><button class="btn btn-primary" style="width:100%;" onclick="atenderChamado(${mesa.chamado_id})">✓ Atender Chamado de Garçom</button></div>`;
+    }
+    if (!data.itens || !data.itens.length) {
+      html += '<p style="color:var(--text-muted);text-align:center;padding:20px;">Nenhum pedido aberto.</p>';
+    } else {
+      html += '<div class="order-detail">';
+      data.itens.forEach(i => {
+        const statusColors = {pendente:'#fde047', preparo:'#93c5fd', pronto:'#86efac', entregue:'#c4b5fd'};
+        html += `
+          <div class="detail-row">
+            <div>
+              <div style="font-weight:600;color:var(--cream);">${i.produto}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);">${i.quantidade}x · ${i.observacao || ''}</div>
+              <div style="font-size:0.72rem;color:${statusColors[i.status]||'#fff'};margin-top:2px;text-transform:uppercase;letter-spacing:0.06em;">${i.status}</div>
+            </div>
+            <div style="font-weight:600;color:var(--cream);">R$ ${(i.quantidade * i.preco).toFixed(2).replace('.',',')}</div>
+          </div>`;
+      });
+      html += `<div style="display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);"><span style="color:var(--text-muted);font-size:0.85rem;">Total</span><span style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--olive-bright);">R$ ${data.total.toFixed(2).replace('.',',')}</span></div>`;
+      html += '</div>';
+    }
+    document.getElementById('mm-body').innerHTML = html;
+    document.getElementById('mesa-modal').style.display = 'flex';
+  } catch (err) {
+    alert('Erro ao carregar pedido da mesa: ' + err.message);
+  }
+}
+
+async function atenderChamado(id) {
+  try {
+    const res = await fetch('/api/garcom/atender_chamado', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({chamado_id: id})
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    closeMesaModal();
+    loadMesas();
+  } catch (err) {
+    alert('Erro ao atender chamado');
+  }
+}
+
+// Socket events (garantido a existir)
+try {
+  if(window.socket) {
+    window.socket.emit('join', {room: 'garcom'});
+    window.socket.on('atualizar_pedidos', () => {
+      const al = document.getElementById('audio-alert');
+      al.style.display='flex'; al.classList.add('show');
+      setTimeout(()=>{ al.style.display='none'; al.classList.remove('show'); }, 3000);
+      loadMesas();
+    });
+    window.socket.on('chamado_garcom', () => loadMesas());
+    window.socket.on('alerta_sonoro', () => {
+      try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBjiR1/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIG2m98OScTgwOUarm7blmFgU7k9n1unEiBC13yO/eizEIHWq+8+OWT').play(); } catch(e){}
+      loadMesas();
+    });
+  }
+} catch(e) { console.log('Socket indisponível'); }
+
+loadMesas();
+setInterval(loadMesas, 8000);
+</script>
+{% endblock %}

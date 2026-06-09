@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Caixa · Pastelier{% endblock %}
+{% block page_title %}Caixa{% endblock %}
+{% block breadcrumbs %}Operação / Fechamento{% endblock %}
+
+{% block content %}
+<style>
+  .comanda-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+  .comanda-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    overflow: hidden; transition: var(--transition);
+  }
+  .comanda-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: rgba(107,127,89,0.25); }
+  .comanda-header {
+    padding: 16px 20px; background: var(--bg-elevated); border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .comanda-mesa { font-family: 'Playfair Display', serif; font-size: 1.15rem; color: var(--cream); }
+  .comanda-body { padding: 16px 20px; }
+  .comanda-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; font-size: 0.85rem; border-bottom: 1px solid rgba(139,157,122,0.06);
+  }
+  .comanda-item:last-child { border-bottom: none; }
+  .comanda-total {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-top: 14px; margin-top: 8px; border-top: 1px solid var(--border);
+    font-family: 'Playfair Display', serif; font-size: 1.3rem; color: var(--olive-bright);
+  }
+  .pagamento-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .pag-btn {
+    flex: 1; min-width: 100px; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-elevated); color: var(--text-muted); font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; text-transform: uppercase; letter-spacing: 0.04em; transition: var(--transition);
+  }
+  .pag-btn:hover, .pag-btn.selected {
+    border-color: var(--olive-light); color: var(--cream); background: rgba(107,127,89,0.12);
+  }
+  .relatorio-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; margin-top: 32px; }
+  .period-chips { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .period-chip {
+    padding: 8px 16px; border-radius: 50px; border: 1px solid var(--border); background: var(--bg-elevated);
+    color: var(--text-muted); font-size: 0.82rem; cursor: pointer; transition: var(--transition); font-weight: 500;
+  }
+  .period-chip.active, .period-chip:hover { background: rgba(107,127,89,0.14); color: var(--cream); border-color: var(--olive-light); }
+</style>
+
+<div class="fade-in-up">
+  <span class="eyebrow">Fechamento de comandas</span>
+  <h2 style="font-size:1.5rem;margin-bottom:20px;">Caixa — Comandas Abertas</h2>
+</div>
+
+<div class="comanda-grid fade-in-up delay-1" id="comandas-area">
+  <div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);">
+    <div style="font-size:2rem;margin-bottom:12px;">⚖</div>
+    <p>Carregando comandas...</p>
+  </div>
+</div>
+
+<div class="relatorio-card fade-in-up delay-2">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
+    <h3 style="font-size:1.2rem;">Relatório Rápido</h3>
+    <div class="period-chips">
+      <div class="period-chip active" onclick="loadRel('hoje',this)">Hoje</div>
+      <div class="period-chip" onclick="loadRel('semana',this)">Semana</div>
+      <div class="period-chip" onclick="loadRel('mes',this)">Mês</div>
+    </div>
+  </div>
+  <div class="stats-grid" id="rel-stats" style="margin-bottom:0;">
+    <div class="stat-card"><div class="stat-icon">⚖</div><div class="stat-value" id="rel-vendas">R$ 0,00</div><div class="stat-label">Vendas</div></div>
+    <div class="stat-card"><div class="stat-icon">⊡</div><div class="stat-value" id="rel-pedidos">0</div><div class="stat-label">Pedidos</div></div>
+    <div class="stat-card"><div class="stat-icon">☰</div><div class="stat-value" id="rel-top">—</div><div class="stat-label">Mais vendido</div></div>
+  </div>
+  <div style="margin-top:18px;overflow-x:auto;">
+    <table class="data-table" id="rel-table" style="display:none;">
+      <thead><tr><th>Forma</th><th>Valor</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+async function loadComandas() {
+  const area = document.getElementById('comandas-area');
+  try {
+    const res = await fetch('/api/caixa/comandas');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (!data.length) {
+      area.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);"><div style="font-size:2rem;margin-bottom:12px;">✓</div><p>Nenhuma comanda aberta no momento.</p></div>';
+      return;
+    }
+    area.innerHTML = data.map((c, idx) => {
+      let pagButtons = ['dinheiro','cartao','pix','vr','va'].map(pg =>
+        `<button class="pag-btn" onclick="selectPag(this,${c.pedido_id},'${pg}')">${pg}</button>`
+      ).join('');
+      return `
+      <div class="comanda-card" id="cmd-${c.pedido_id}">
+        <div class="comanda-header">
+          <div class="comanda-mesa">Mesa ${c.mesa}</div>
+          <span class="badge badge-cream">${c.hora}</span>
+        </div>
+        <div class="comanda-body">
+          <div style="max-height:220px;overflow-y:auto;margin-bottom:8px;">
+            ${c.itens.map(i => `
+              <div class="comanda-item">
+                <div><span style="color:var(--text-muted);font-size:0.78rem;">${i.quantidade}x</span> <span style="color:var(--cream);">${i.produto}</span></div>
+                <span style="color:var(--olive-bright);font-weight:600;">R$ ${i.subtotal.toFixed(2).replace('.',',')}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="comanda-total">
+            <span style="font-size:0.85rem;color:var(--text-muted);">Total</span>
+            <span>R$ ${c.total.toFixed(2).replace('.',',')}</span>
+          </div>
+          <div class="pagamento-row" id="pg-${c.pedido_id}">${pagButtons}</div>
+          <button class="btn btn-primary" style="width:100%;margin-top:12px;" onclick="fecharComanda(${c.pedido_id})">Fechar Comanda</button>
+          <a href="/api/caixa/comprovante/${c.pedido_id}" target="_blank" class="btn btn-secondary" style="width:100%;margin-top:8px;text-decoration:none;">Ver Comprovante</a>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (err) {
+    console.error('Erro carregando comandas:', err);
+    area.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);"><div style="font-size:2rem;margin-bottom:12px;">⚠</div><p>Erro ao carregar comandas.<br><span style="font-size:0.78rem;">${err.message}</span></p></div>`;
+  }
+}
+
+let selectedPag = {};
+function selectPag(btn, pedidoId, forma) {
+  document.querySelectorAll(`#pg-${pedidoId} .pag-btn`).forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedPag[pedidoId] = forma;
+}
+
+async function fecharComanda(id) {
+  const forma = selectedPag[id] || 'dinheiro';
+  if (!confirm(`Confirmar fechamento — ${forma.toUpperCase()}?`)) return;
+  try {
+    const res = await fetch('/api/caixa/fechar_comanda', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({pedido_id: id, forma_pagamento: forma})
+    });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById(`cmd-${id}`).style.opacity = '0.4';
+      setTimeout(() => { const el = document.getElementById(`cmd-${id}`); if(el) el.remove(); }, 400);
+      loadRel('hoje', document.querySelector('.period-chip.active'));
+    } else {
+      alert(data.error || 'Erro ao fechar comanda');
+    }
+  } catch (err) {
+    alert('Erro de rede ao fechar comanda');
+  }
+}
+
+async function loadRel(periodo, el) {
+  if (el) {
+    document.querySelectorAll('.period-chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+  }
+  try {
+    const res = await fetch('/api/caixa/relatorio?periodo='+periodo);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    document.getElementById('rel-vendas').textContent = 'R$ ' + d.total_vendas.toFixed(2).replace('.',',');
+    document.getElementById('rel-pedidos').textContent = d.total_pedidos;
+    document.getElementById('rel-top').textContent = d.top_produtos.length ? d.top_produtos[0].nome : '—';
+    const tbody = document.querySelector('#rel-table tbody');
+    const formas = Object.entries(d.formas_pagamento);
+    if (formas.length) {
+      document.getElementById('rel-table').style.display = 'table';
+      tbody.innerHTML = formas.map(([f,v]) => `<tr><td>${f}</td><td style="color:var(--olive-bright);font-weight:600;">R$ ${v.toFixed(2).replace('.',',')}</td></tr>`).join('');
+    } else {
+      document.getElementById('rel-table').style.display = 'none';
+    }
+  } catch (err) {
+    console.error('Erro relatório:', err);
+  }
+}
+
+// Socket join (garantido a existir)
+try { if(window.socket) window.socket.emit('join', {room: 'caixa'}); } catch(e){ console.log('Socket indisponível'); }
+
+loadComandas();
+loadRel('hoje', null);
+setInterval(loadComandas, 10000);
+</script>
+{% endblock %}

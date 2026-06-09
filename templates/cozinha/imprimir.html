@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Comanda #{{ pedido.id }} — Pastelier</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;600&display=swap');
+  body { font-family: 'Inter', sans-serif; background: #fff; color: #1C1917; padding: 24px; max-width: 320px; margin: 0 auto; }
+  h1 { font-family: 'Playfair Display', serif; font-size: 1.4rem; margin-bottom: 4px; }
+  .brand { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.15em; color: #6B7F59; margin-bottom: 16px; }
+  .meta { font-size: 0.82rem; color: #78716c; margin-bottom: 16px; border-bottom: 1px dashed #d6d3d1; padding-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-bottom: 12px; }
+  th { text-align: left; font-weight: 600; border-bottom: 2px solid #1C1917; padding-bottom: 6px; font-size: 0.78rem; text-transform: uppercase; }
+  td { padding: 6px 0; border-bottom: 1px solid #e7e5e4; }
+  .obs { font-size: 0.78rem; color: #78716c; font-style: italic; }
+  .footer { margin-top: 20px; border-top: 2px solid #1C1917; padding-top: 10px; font-size: 0.82rem; text-align: center; color: #78716c; }
+  @media print { body { padding: 0; } }
+</style>
+</head>
+<body>
+  <h1>Pastelier</h1>
+  <div class="brand">Comanda de Produção</div>
+  <div class="meta">
+    <strong>Mesa {{ mesa.numero }}</strong><br>
+    Pedido #{{ pedido.id }}<br>
+    {{ pedido.criado_em.strftime('%d/%m/%Y %H:%M') }}
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Item</th><th style="text-align:center;">Qtd</th></tr>
+    </thead>
+    <tbody>
+      {% for item in itens %}
+      <tr>
+        <td>
+          {{ item.produto }}
+          {% if item.observacao %}<div class="obs">Obs: {{ item.observacao }}</div>{% endif %}
+        </td>
+        <td style="text-align:center;font-weight:600;">{{ item.quantidade }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="footer">
+    Confira os itens antes de preparar.<br>
+    Boa produção! 🥟
+  </div>
+  <script>window.print();</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Mesa {{ mesa.numero }} — Pastelier</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Inter:wght@400;500&display=swap');
+  body {
+    margin:0; padding:0;
+    background: #F5F1E8;
+    display: grid; place-items: center;
+    min-height: 100vh;
+    font-family: 'Inter', sans-serif;
+    color: #1C1917;
+  }
+  .print-card {
+    background: #fff;
+    border-radius: 28px;
+    padding: 48px 40px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.08);
+    max-width: 420px;
+    width: 90%;
+  }
+  .brand {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem;
+    font-style: italic;
+    color: #1C1917;
+    margin-bottom: 6px;
+  }
+  .tagline {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: #6B7F59;
+    margin-bottom: 32px;
+  }
+  .qr-wrap {
+    background: #F5F1E8;
+    border-radius: 20px;
+    padding: 28px;
+    margin-bottom: 28px;
+    display: inline-block;
+  }
+  .qr-wrap img { width: 220px; height: 220px; display:block; }
+  .mesa-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    color: #1C1917;
+    margin-bottom: 8px;
+  }
+  .mesa-label {
+    font-size: 0.8rem;
+    color: #78716c;
+    margin-bottom: 20px;
+  }
+  .url-box {
+    font-size: 0.72rem;
+    color: #a8a29e;
+    word-break: break-all;
+    border-top: 1px dashed #e7e5e4;
+    padding-top: 16px;
+  }
+  @media print {
+    body { background: #fff; }
+    .print-card { box-shadow: none; border: 2px solid #6B7F59; }
+  }
+</style>
+</head>
+<body>
+<div class="print-card">
+  <div class="brand">Pastelier</div>
+  <div class="tagline">Gastronomia Artesanal</div>
+  <div class="qr-wrap">
+    <img src="data:image/png;base64,{{ qrcode_b64 }}" alt="QR Code Mesa {{ mesa.numero }}">
+  </div>
+  <div class="mesa-num">Mesa {{ mesa.numero }}</div>
+  <div class="mesa-label">Escaneie para abrir o cardápio digital</div>
+  <div class="url-box">{{ url }}</div>
+</div>
+<script>window.print();</script>
+</body>
+</html>

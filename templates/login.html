@@ -1,0 +1,37 @@
+{% set hide_sidebar = true %}
+{% extends "base.html" %}
+
+{% block title %}Entrar · Pastelier{% endblock %}
+
+{% block login_content %}
+<div class="login-card fade-in-up">
+  <div class="login-logo">Pastelier</div>
+  <div class="login-sub">Gestão Artesanal</div>
+
+  <form method="POST" action="{{ url_for('login') }}">
+    <div class="form-group">
+      <label class="form-label">Usuário</label>
+      <input type="text" name="username" class="form-control" placeholder="seu.usuario" required autofocus>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Senha</label>
+      <input type="password" name="senha" class="form-control" placeholder="••••••••" required>
+    </div>
+    <button type="submit" class="btn btn-primary" style="width:100%;">
+      Acessar o sistema <span style="opacity:.7;">→</span>
+    </button>
+  </form>
+
+  <div style="margin-top:28px;padding-top:24px;border-top:1px solid var(--border);">
+    <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">
+      Credenciais de demonstração:
+    </p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.72rem;color:var(--text-muted);">
+      <div>admin / admin123</div>
+      <div>cozinha / cozinha123</div>
+      <div>garcom / garcom123</div>
+      <div>caixa / caixa123</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

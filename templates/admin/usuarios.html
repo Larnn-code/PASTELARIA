@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Usuários · Pastelier{% endblock %}
+{% block page_title %}Usuários{% endblock %}
+{% block breadcrumbs %}Admin / Equipe{% endblock %}
+
+{% block content %}
+<style>
+  .toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+  .user-row td { vertical-align: middle; }
+  .user-avatar-sm { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, var(--olive), var(--olive-dark)); display:grid; place-items:center; font-weight:700; font-size:0.85rem; color:var(--cream); }
+  .role-badge { text-transform:uppercase; font-size:0.68rem; letter-spacing:0.08em; padding:4px 10px; border-radius:6px; font-weight:700; }
+  .role-admin { background:rgba(139,92,246,0.14); color:#c4b5fd; border:1px solid rgba(139,92,246,0.25); }
+  .role-cozinha { background:rgba(234,179,8,0.14); color:#fde047; border:1px solid rgba(234,179,8,0.25); }
+  .role-garcom { background:rgba(34,197,94,0.14); color:#86efac; border:1px solid rgba(34,197,94,0.25); }
+  .role-caixa { background:rgba(59,130,246,0.14); color:#93c5fd; border:1px solid rgba(59,130,246,0.25); }
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(8px); z-index:50; display:none; align-items:center; justify-content:center; padding:24px; }
+  .modal-overlay.active { display:flex; }
+  .modal-card { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius); width:100%; max-width:480px; max-height:90vh; overflow-y:auto; box-shadow:var(--shadow); animation: fadeInUp 0.35s ease both; }
+  .modal-header { padding:24px 28px 0; display:flex; justify-content:space-between; align-items:center; }
+  .modal-body { padding:20px 28px 28px; }
+</style>
+
+<div class="toolbar fade-in-up">
+  <div><span class="eyebrow">Gestão de equipe</span><h2 style="font-size:1.4rem;">Colaboradores</h2></div>
+  <button class="btn btn-primary" onclick="openModal('user-modal')">+ Novo Usuário</button>
+</div>
+
+<div class="card fade-in-up delay-1">
+  <div style="overflow-x:auto;">
+    <table class="data-table">
+      <thead>
+        <tr><th>Usuário</th><th>Login</th><th>Perfil</th><th>Status</th><th style="text-align:right;">Ações</th></tr>
+      </thead>
+      <tbody>
+        {% for u in usuarios %}
+        <tr class="user-row">
+          <td>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div class="user-avatar-sm">{{ u.nome[0] }}</div>
+              <div>
+                <div style="font-weight:600;color:var(--cream);font-size:0.9rem;">{{ u.nome }}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);">{{ u.criado_em.strftime('%d/%m/%Y') }}</div>
+              </div>
+            </div>
+          </td>
+          <td>{{ u.username }}</td>
+          <td><span class="role-badge role-{{ u.perfil }}">{{ u.perfil }}</span></td>
+          <td>{% if u.ativo %}<span class="badge badge-success">Ativo</span>{% else %}<span class="badge badge-danger">Inativo</span>{% endif %}</td>
+          <td style="text-align:right;">
+            <button class="btn btn-sm btn-secondary" onclick="editUser({{ u.id }}, '{{ u.nome }}', '{{ u.username }}', '{{ u.perfil }}', {{ 'true' if u.ativo else 'false' }})">Editar</button>
+            {% if u.id != current_user.id %}
+            <form method="POST" action="{{ url_for('admin_del_usuario', user_id=u.id) }}" onsubmit="return confirm('Remover usuário?')" style="display:inline;">
+              <button type="submit" class="btn btn-sm btn-danger">Remover</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Criar -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal-card">
+    <div class="modal-header"><h3>Novo Usuário</h3><button class="btn btn-icon btn-secondary" onclick="closeModal('user-modal')">×</button></div>
+    <div class="modal-body">
+      <form method="POST" action="{{ url_for('admin_criar_usuario') }}">
+        <div class="form-group"><label class="form-label">Nome completo</label><input type="text" name="nome" class="form-control" required></div>
+        <div class="form-group"><label class="form-label">Usuário</label><input type="text" name="username" class="form-control" required></div>
+        <div class="form-group"><label class="form-label">Senha</label><input type="password" name="senha" class="form-control" required></div>
+        <div class="form-group"><label class="form-label">Perfil</label>
+          <select name="perfil" class="form-control">
+            <option value="garcom">Garçom</option>
+            <option value="cozinha">Cozinha</option>
+            <option value="caixa">Caixa</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Criar Usuário</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Editar -->
+<div class="modal-overlay" id="user-edit-modal">
+  <div class="modal-card">
+    <div class="modal-header"><h3>Editar Usuário</h3><button class="btn btn-icon btn-secondary" onclick="closeModal('user-edit-modal')">×</button></div>
+    <div class="modal-body">
+      <form method="POST" id="form-edit-user" action="">
+        <div class="form-group"><label class="form-label">Nome completo</label><input type="text" name="nome" id="eu-nome" class="form-control" required></div>
+        <div class="form-group"><label class="form-label">Perfil</label>
+          <select name="perfil" id="eu-perfil" class="form-control">
+            <option value="garcom">Garçom</option><option value="cozinha">Cozinha</option><option value="caixa">Caixa</option><option value="admin">Administrador</option>
+          </select>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.88rem;color:var(--text-muted);cursor:pointer;margin-bottom:16px;">
+          <input type="checkbox" name="ativo" id="eu-ativo" style="accent-color:var(--olive);"> Ativo
+        </label>
+        <div class="form-group"><label class="form-label">Nova senha <span style="font-weight:400;color:var(--text-muted);">(deixe em branco para manter)</span></label><input type="password" name="senha" class="form-control"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Salvar Alterações</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function openModal(id){document.getElementById(id).classList.add('active');}
+function closeModal(id){document.getElementById(id).classList.remove('active');}
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('active');}));
+function editUser(id,nome,username,perfil,ativo){
+  document.getElementById('form-edit-user').action='/admin/usuarios/'+id+'/editar';
+  document.getElementById('eu-nome').value=nome;
+  document.getElementById('eu-perfil').value=perfil;
+  document.getElementById('eu-ativo').checked=ativo;
+  openModal('user-edit-modal');
+}
+</script>
+{% endblock %}

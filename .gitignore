@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+env/
+
+# Banco de dados
+*.db
+*.sqlite
+
+# Uploads
+static/uploads/
+static/etiquetas/
+
+# Sistema
+.DS_Store
+Thumbs.db

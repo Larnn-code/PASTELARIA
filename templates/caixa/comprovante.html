@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Comprovante #{{ pedido.id }} — Pastelier</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;600&display=swap');
+  body { font-family: 'Inter', sans-serif; background: #F5F1E8; color: #1C1917; padding: 28px; max-width: 380px; margin: 0 auto; }
+  .receipt {
+    background: #fff; border-radius: 20px; padding: 32px 28px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.06);
+  }
+  .receipt-header { text-align: center; margin-bottom: 24px; }
+  .receipt-header h1 { font-family: 'Playfair Display', serif; font-size: 1.8rem; margin-bottom: 4px; }
+  .receipt-header .tagline { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.15em; color: #6B7F59; }
+  .divider { height: 1px; background: #e7e5e4; margin: 14px 0; }
+  .info-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; color: #78716c; }
+  .info-row strong { color: #1C1917; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin: 14px 0; }
+  th { text-align: left; font-weight: 600; border-bottom: 2px solid #1C1917; padding-bottom: 6px; font-size: 0.72rem; text-transform: uppercase; color: #78716c; }
+  td { padding: 8px 0; border-bottom: 1px dashed #e7e5e4; }
+  .total-row { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; border-top: 2px solid #1C1917; margin-top: 6px; }
+  .total-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; color: #78716c; }
+  .total-value { font-family: 'Playfair Display', serif; font-size: 1.6rem; color: #1C1917; }
+  .pagamento { text-align: center; margin-top: 14px; font-size: 0.82rem; color: #6B7F59; font-weight: 600; }
+  .footer { text-align: center; margin-top: 24px; font-size: 0.78rem; color: #a8a29e; }
+  @media print { body { background: #fff; padding: 0; } .receipt { box-shadow: none; border-radius: 0; } }
+</style>
+</head>
+<body>
+  <div class="receipt">
+    <div class="receipt-header">
+      <h1>Pastelier</h1>
+      <div class="tagline">Gastronomia Artesanal</div>
+    </div>
+
+    <div class="info-row"><span>Pedido</span><strong>#{{ pedido.id }}</strong></div>
+    <div class="info-row"><span>Mesa</span><strong>{{ pedido.mesa.numero }}</strong></div>
+    <div class="info-row"><span>Data</span><strong>{{ pedido.fechado_em.strftime('%d/%m/%Y %H:%M') if pedido.fechado_em else pedido.criado_em.strftime('%d/%m/%Y %H:%M') }}</strong></div>
+
+    <div class="divider"></div>
+
+    <table>
+      <thead><tr><th>Item</th><th style="text-align:center;">Qtd</th><th style="text-align:right;">Subtotal</th></tr></thead>
+      <tbody>
+        {% for item in itens %}
+        <tr>
+          <td>{{ item.produto }}</td>
+          <td style="text-align:center;">{{ item.quantidade }}</td>
+          <td style="text-align:right;font-weight:600;">R$ {{ "%.2f"|format(item.subtotal) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="total-row">
+      <div class="total-label">Total</div>
+      <div class="total-value">R$ {{ "%.2f"|format(pedido.total) }}</div>
+    </div>
+
+    {% if pedido.forma_pagamento %}
+    <div class="pagamento">Pagamento via {{ pedido.forma_pagamento.upper() }}</div>
+    {% endif %}
+  </div>
+
+  <div class="footer">
+    Obrigado por escolher a Pastelier.<br>
+    Volte sempre! 🥟
+  </div>
+  <script>window.print();</script>
+</body>
+</html>

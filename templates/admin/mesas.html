@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Mesas & QR · Pastelier{% endblock %}
+{% block page_title %}Mesas & QR Codes{% endblock %}
+{% block breadcrumbs %}Admin / Operação{% endblock %}
+
+{% block content %}
+<style>
+  .mesa-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+  }
+  .mesa-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 20px;
+    text-align: center;
+    transition: var(--transition);
+    position: relative;
+  }
+  .mesa-card:hover { transform: translateY(-4px); border-color: var(--olive-light); box-shadow: 0 12px 32px rgba(0,0,0,0.3); }
+  .mesa-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem; color: var(--cream); margin-bottom: 4px;
+  }
+  .mesa-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 14px; }
+  .mesa-actions { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .qr-thumb { width: 80px; height: 80px; margin: 8px auto; border-radius: 12px; background: var(--cream); display: grid; place-items: center; }
+  .qr-thumb svg { width: 64px; height: 64px; }
+
+  .toolbar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; align-items: center; }
+  .modal-overlay {
+    position: fixed; inset:0; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+    z-index: 50; display:none; align-items:center; justify-content:center; padding:24px;
+  }
+  .modal-overlay.active { display:flex; }
+  .modal-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    width: 100%; max-width: 480px; max-height: 90vh; overflow-y:auto;
+    box-shadow: var(--shadow); animation: fadeInUp 0.35s ease both;
+  }
+  .modal-header { padding: 24px 28px 0; display:flex; justify-content:space-between; align-items:center; }
+  .modal-body { padding: 20px 28px 28px; }
+  .qr-modal-img { width: 100%; border-radius: var(--radius-sm); margin-bottom: 16px; background: var(--cream); padding: 16px; }
+</style>
+
+<div class="toolbar fade-in-up">
+  <button class="btn btn-primary" onclick="openModal('mesa-modal')">+ Nova Mesa</button>
+  <button class="btn btn-secondary" onclick="openModal('lote-modal')">Criar Lote</button>
+</div>
+
+<div class="mesa-grid fade-in-up delay-1" id="mesa-grid">
+  {% for mesa in mesas %}
+  <div class="mesa-card" id="mesa-{{ mesa.id }}">
+    <div class="mesa-num">{{ mesa.numero }}</div>
+    <div class="mesa-label">Mesa</div>
+    <span class="badge {{ 'badge-success' if mesa.ativa else 'badge-danger' }}" style="margin-bottom:12px;display:inline-flex;">{{ 'Ativa' if mesa.ativa else 'Inativa' }}</span>
+    <div class="mesa-actions">
+      <button class="btn btn-sm btn-secondary" onclick="viewQR({{ mesa.id }}, {{ mesa.numero }})">QR Code</button>
+      <a href="{{ url_for('admin_qrcode_print', mesa_id=mesa.id) }}" target="_blank" class="btn btn-sm btn-secondary" style="text-decoration:none;">Imprimir</a>
+      <button class="btn btn-sm {{ 'btn-danger' if mesa.ativa else 'btn-primary' }}" onclick="toggleMesa({{ mesa.id }})">{{ 'Desativar' if mesa.ativa else 'Ativar' }}</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Modal Nova Mesa -->
+<div class="modal-overlay" id="mesa-modal">
+  <div class="modal-card">
+    <div class="modal-header"><h3>Nova Mesa</h3><button class="btn btn-icon btn-secondary" onclick="closeModal('mesa-modal')">×</button></div>
+    <div class="modal-body">
+      <form method="POST" action="{{ url_for('admin_criar_mesa') }}">
+        <div class="form-group"><label class="form-label">Número da Mesa</label><input type="number" name="numero" class="form-control" required min="1"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Criar Mesa</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Lote -->
+<div class="modal-overlay" id="lote-modal">
+  <div class="modal-card">
+    <div class="modal-header"><h3>Criar Mesas em Lote</h3><button class="btn btn-icon btn-secondary" onclick="closeModal('lote-modal')">×</button></div>
+    <div class="modal-body">
+      <form method="POST" action="{{ url_for('admin_criar_mesas_lote') }}">
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">De</label><input type="number" name="de" class="form-control" value="1" required></div>
+          <div class="form-group"><label class="form-label">Até</label><input type="number" name="ate" class="form-control" value="10" required></div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Criar Lote</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal QR -->
+<div class="modal-overlay" id="qr-modal">
+  <div class="modal-card" style="max-width:420px;">
+    <div class="modal-header"><h3>QR Code — Mesa <span id="qr-mesa-num"></span></h3><button class="btn btn-icon btn-secondary" onclick="closeModal('qr-modal')">×</button></div>
+    <div class="modal-body" style="text-align:center;">
+      <img id="qr-img" class="qr-modal-img" src="" alt="QR Code">
+      <p style="font-size:0.8rem;color:var(--text-muted);word-break:break-all;" id="qr-url"></p>
+      <a id="qr-print" href="#" target="_blank" class="btn btn-secondary" style="margin-top:12px;">Versão Impressão</a>
+    </div>
+  </div>
+</div>
+
+<script>
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if(e.target===m) m.classList.remove('active'); }));
+
+async function viewQR(id, numero) {
+  const res = await fetch('/admin/mesas/' + id + '/qrcode');
+  const data = await res.json();
+  document.getElementById('qr-img').src = data.qrcode;
+  document.getElementById('qr-url').textContent = data.url;
+  document.getElementById('qr-mesa-num').textContent = numero;
+  document.getElementById('qr-print').href = '/admin/mesas/' + id + '/qrcode_print';
+  openModal('qr-modal');
+}
+
+async function toggleMesa(id) {
+  await fetch('/admin/mesas/' + id + '/toggle', {method:'POST'});
+  location.reload();
+}
+</script>
+{% endblock %}

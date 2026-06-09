@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Logs · Pastelier{% endblock %}
+{% block page_title %}Logs de Auditoria{% endblock %}
+{% block breadcrumbs %}Admin / Rastros{% endblock %}
+
+{% block content %}
+<style>
+  .log-timeline { position:relative; padding-left:28px; }
+  .log-timeline::before { content:''; position:absolute; left:8px; top:6px; bottom:0; width:2px; background:linear-gradient(180deg, var(--olive), transparent); border-radius:2px; }
+  .log-item { position:relative; margin-bottom:22px; }
+  .log-dot { position:absolute; left:-24px; top:4px; width:12px; height:12px; border-radius:50%; background:var(--bg); border:2px solid var(--olive); }
+  .log-time { font-size:0.72rem; color:var(--olive-bright); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:4px; }
+  .log-action { font-weight:600; color:var(--cream); font-size:0.9rem; margin-bottom:2px; }
+  .log-detail { font-size:0.82rem; color:var(--text-muted); }
+  .log-user { display:inline-flex; align-items:center; gap:6px; font-size:0.72rem; color:var(--text-muted); margin-top:6px; }
+  .user-dot { width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,var(--olive),var(--olive-dark)); display:grid; place-items:center; font-size:0.65rem; color:var(--cream); font-weight:700; }
+</style>
+
+<div class="fade-in-up">
+  <span class="eyebrow">Transparência & segurança</span>
+  <h2 style="font-size:1.5rem;margin-bottom:24px;">Registro de Atividades</h2>
+</div>
+
+<div class="card fade-in-up delay-1">
+  <div class="card-body">
+    <div class="log-timeline">
+      {% for log in logs %}
+      <div class="log-item">
+        <div class="log-dot"></div>
+        <div class="log-time">{{ log.criado_em.strftime('%d/%m/%Y %H:%M:%S') }}</div>
+        <div class="log-action">{{ log.acao }}</div>
+        {% if log.detalhes %}<div class="log-detail">{{ log.detalhes }}</div>{% endif %}
+        {% if log.usuario_id %}
+        <div class="log-user"><div class="user-dot">U</div> Usuário ID {{ log.usuario_id }}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

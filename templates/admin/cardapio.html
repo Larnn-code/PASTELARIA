@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Cardápio · Pastelier{% endblock %}
+{% block page_title %}Cardápio{% endblock %}
+{% block breadcrumbs %}Admin / Produtos{% endblock %}
+
+{% block content %}
+<style>
+  .section-title { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .cat-card { margin-bottom: 28px; }
+  .cat-header {
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding: 18px 22px; background: var(--bg-elevated);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    margin-bottom: 14px;
+  }
+  .cat-name { font-family:'Playfair Display',serif; font-size:1.15rem; color:var(--cream); }
+  .cat-actions { display:flex; gap:8px; }
+  .prod-grid {
+    display:grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap:14px;
+  }
+  .prod-item {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 18px; display:flex; flex-direction:column; gap:8px;
+    transition: var(--transition);
+  }
+  .prod-item:hover { border-color: rgba(107,127,89,0.3); transform: translateY(-2px); }
+  .prod-emoji { font-size: 1.6rem; line-height: 1; }
+  .prod-name { font-weight:600; color:var(--cream); font-size:0.92rem; }
+  .prod-desc { font-size:0.78rem; color:var(--text-muted); line-height:1.4; }
+  .prod-footer { display:flex; align-items:center; justify-content:space-between; margin-top:auto; padding-top:10px; }
+  .prod-price { font-family:'Playfair Display',serif; font-size:1.1rem; color:var(--olive-bright); }
+  .prod-actions { display:flex; gap:6px; }
+
+  .modal-overlay {
+    position: fixed; inset:0; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+    z-index: 50; display:none; align-items:center; justify-content:center; padding:24px;
+  }
+  .modal-overlay.active { display:flex; }
+  .modal-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    width: 100%; max-width: 520px; max-height: 90vh; overflow-y:auto;
+    box-shadow: var(--shadow); animation: fadeInUp 0.35s ease both;
+  }
+  .modal-header { padding: 24px 28px 0; display:flex; justify-content:space-between; align-items:center; }
+  .modal-body { padding: 20px 28px 28px; }
+</style>
+
+<div class="section-title fade-in-up">
+  <div>
+    <span class="eyebrow">Administração</span>
+    <h2 style="font-size:1.5rem;">Categorias & Produtos</h2>
+  </div>
+  <button class="btn btn-primary" onclick="openModal('cat-modal')">+ Nova Categoria</button>
+</div>
+
+{% for cat in categorias %}
+<div class="cat-card fade-in-up">
+  <div class="cat-header">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span class="badge badge-olive">{{ cat.ordem }}</span>
+      <span class="cat-name">{{ cat.nome }}</span>
+      {% if not cat.ativa %}<span class="badge badge-danger">Inativa</span>{% endif %}
+    </div>
+    <div class="cat-actions">
+      <button class="btn btn-sm btn-secondary" onclick="editCat({{ cat.id }}, '{{ cat.nome }}', {{ cat.ordem }}, {{ 'true' if cat.ativa else 'false' }})">Editar</button>
+      <form method="POST" action="{{ url_for('admin_del_categoria', cat_id=cat.id) }}" onsubmit="return confirm('Excluir categoria?')" style="display:inline;">
+        <button type="submit" class="btn btn-sm btn-danger">Excluir</button>
+      </form>
+      <button class="btn btn-sm btn-primary" onclick="openProdModal({{ cat.id }})">+ Produto</button>
+    </div>
+  </div>
+
+  <div class="prod-grid">
+    {% for prod in cat.produtos %}
+    <div class="prod-item">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="prod-emoji">{{ prod.imagem or '🍽️' }}</span>
+        <span class="badge {{ 'badge-success' if prod.ativo else 'badge-danger' }}">{{ 'Ativo' if prod.ativo else 'Inativo' }}</span>
+      </div>
+      <div class="prod-name">{{ prod.nome }}</div>
+      <div class="prod-desc">{{ prod.descricao }}</div>
+      <div class="prod-footer">
+        <span class="prod-price">R$ {{ "%.2f"|format(prod.preco) }}</span>
+        <div class="prod-actions">
+          <button class="btn btn-sm btn-secondary" onclick="editProd({{ prod.id }}, '{{ prod.nome }}', '{{ prod.descricao }}', {{ prod.preco }}, {{ prod.categoria_id }}, '{{ prod.imagem }}', {{ 'true' if prod.ativo else 'false' }})">Editar</button>
+          <form method="POST" action="{{ url_for('admin_del_produto', prod_id=prod.id) }}" onsubmit="return confirm('Excluir produto?')" style="display:inline;">
+            <button type="submit" class="btn btn-sm btn-danger">×</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+
+<!-- Modal Categoria -->
+<div class="modal-overlay" id="cat-modal">
+  <div class="modal-card">
+    <div class="modal-header"><h3>Nova Categoria</h3><button class="btn btn-icon btn-secondary" onclick="closeModal('cat-modal')">×</button></div>
+    <div class="modal-body">
+      <form method="POST" action="{{ url_for('admin_add_categoria') }}">
+        <div class="form-group"><label class="form-label">Nome</label><input type="text" name="nome" class="form-control" required></div>
+        <div class="form-group"><label class="form-label">Ordem</label><input type="number" name="ordem" class="form-control" value="0"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Salvar Categoria</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Editar Categoria -->
+<div class="modal-overlay" id="cat-edit-modal">
+  <div class="modal-card">
+    <div class="modal-header"><h3>Editar Categoria</h3><button class="btn btn-icon btn-secondary" onclick="closeModal('cat-edit-modal')">×</button></div>
+    <div class="modal-body">
+      <form method="POST" id="form-edit-cat" action="">
+        <div class="form-group"><label class="form-label">Nome</label><input type="text" name="nome" id="ec-nome" class="form-control" required></div>
+        <div class="form-group"><label class="form-label">Ordem</label><input type="number" name="ordem" id="ec-ordem" class="form-control"></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.88rem;color:var(--text-muted);cursor:pointer;margin-bottom:20px;">
+          <input type="checkbox" name="ativa" id="ec-ativa" style="accent-color:var(--olive);"> Ativa
+        </label>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Salvar Alterações</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Produto -->
+<div class="modal-overlay" id="prod-modal">
+  <div class="modal-card">
+    <div class="modal-header"><h3>Novo Produto</h3><button class="btn btn-icon btn-secondary" onclick="closeModal('prod-modal')">×</button></div>
+    <div class="modal-body">
+      <form method="POST" action="{{ url_for('admin_add_produto') }}">
+        <div class="form-group"><label class="form-label">Nome</label><input type="text" name="nome" class="form-control" required></div>
+        <div class="form-group"><label class="form-label">Descrição</label><textarea name="descricao" class="form-control" rows="2"></textarea></div>
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">Preço</label><input type="number" step="0.01" name="preco" class="form-control" required></div>
+          <div class="form-group"><label class="form-label">Categoria</label>
+            <select name="categoria_id" id="prod-cat-select" class="form-control" required>
+              {% for cat in categorias %}<option value="{{ cat.id }}">{{ cat.nome }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">Imagem / Emoji</label><input type="text" name="imagem" class="form-control" placeholder="🥟"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Adicionar Produto</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Editar Produto -->
+<div class="modal-overlay" id="prod-edit-modal">
+  <div class="modal-card">
+    <div class="modal-header"><h3>Editar Produto</h3><button class="btn btn-icon btn-secondary" onclick="closeModal('prod-edit-modal')">×</button></div>
+    <div class="modal-body">
+      <form method="POST" id="form-edit-prod" action="">
+        <div class="form-group"><label class="form-label">Nome</label><input type="text" name="nome" id="ep-nome" class="form-control" required></div>
+        <div class="form-group"><label class="form-label">Descrição</label><textarea name="descricao" id="ep-desc" class="form-control" rows="2"></textarea></div>
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">Preço</label><input type="number" step="0.01" name="preco" id="ep-preco" class="form-control" required></div>
+          <div class="form-group"><label class="form-label">Categoria</label>
+            <select name="categoria_id" id="ep-cat" class="form-control" required>
+              {% for cat in categorias %}<option value="{{ cat.id }}">{{ cat.nome }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">Imagem / Emoji</label><input type="text" name="imagem" id="ep-img" class="form-control"></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.88rem;color:var(--text-muted);cursor:pointer;margin-bottom:20px;">
+          <input type="checkbox" name="ativo" id="ep-ativo" style="accent-color:var(--olive);"> Ativo
+        </label>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Salvar Alterações</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+function openProdModal(catId) {
+  document.getElementById('prod-cat-select').value = catId;
+  openModal('prod-modal');
+}
+function editCat(id, nome, ordem, ativa) {
+  document.getElementById('form-edit-cat').action = '/admin/cardapio/categoria/' + id + '/editar';
+  document.getElementById('ec-nome').value = nome;
+  document.getElementById('ec-ordem').value = ordem;
+  document.getElementById('ec-ativa').checked = ativa;
+  openModal('cat-edit-modal');
+}
+function editProd(id, nome, desc, preco, catId, img, ativo) {
+  document.getElementById('form-edit-prod').action = '/admin/cardapio/produto/' + id + '/editar';
+  document.getElementById('ep-nome').value = nome;
+  document.getElementById('ep-desc').value = desc;
+  document.getElementById('ep-preco').value = preco;
+  document.getElementById('ep-cat').value = catId;
+  document.getElementById('ep-img').value = img;
+  document.getElementById('ep-ativo').checked = ativo;
+  openModal('prod-edit-modal');
+}
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if(e.target===m) m.classList.remove('active'); }));
+</script>
+{% endblock %}

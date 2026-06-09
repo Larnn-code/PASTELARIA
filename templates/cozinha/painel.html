@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Cozinha · Pastelier{% endblock %}
+{% block page_title %}Cozinha{% endblock %}
+{% block breadcrumbs %}Operação / Produção{% endblock %}
+
+{% block content %}
+<style>
+  .kanban { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .order-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    overflow: hidden; transition: var(--transition);
+  }
+  .order-card:hover { border-color: rgba(107,127,89,0.25); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .order-header {
+    padding: 14px 18px; background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .order-mesa { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--cream); }
+  .order-time { font-size: 0.72rem; color: var(--olive-bright); text-transform: uppercase; letter-spacing: 0.06em; }
+  .order-body { padding: 14px 18px; }
+  .item-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid rgba(139,157,122,0.08);
+  }
+  .item-row:last-child { border-bottom: none; }
+  .item-info { flex: 1; }
+  .item-name { font-weight: 600; color: var(--cream); font-size: 0.9rem; }
+  .item-qty { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+  .item-obs { font-size: 0.72rem; color: var(--olive-bright); font-style: italic; margin-top: 4px; }
+  .item-actions { display: flex; gap: 6px; }
+  .status-btn {
+    font-size: 0.72rem; padding: 6px 10px; border-radius: 8px; border: 1px solid;
+    cursor: pointer; background: transparent; font-weight: 600; transition: var(--transition);
+  }
+  .status-btn.pendente { border-color: rgba(234,179,8,0.4); color: #fde047; }
+  .status-btn.pendente:hover { background: rgba(234,179,8,0.12); }
+  .status-btn.preparo { border-color: rgba(59,130,246,0.4); color: #93c5fd; }
+  .status-btn.preparo:hover { background: rgba(59,130,246,0.12); }
+  .status-btn.pronto { border-color: rgba(34,197,94,0.4); color: #86efac; }
+  .status-btn.pronto:hover { background: rgba(34,197,94,0.12); }
+  .status-btn.entregue { border-color: rgba(139,92,246,0.4); color: #c4b5fd; }
+  .status-btn.entregue:hover { background: rgba(139,92,246,0.12); }
+  .status-btn.active { background: rgba(255,255,255,0.06); }
+
+  .filter-bar { display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap; }
+  .filter-chip {
+    padding: 8px 16px; border-radius: 50px; border: 1px solid var(--border); background: var(--bg-card);
+    color: var(--text-muted); font-size: 0.82rem; cursor: pointer; transition: var(--transition); font-weight:500;
+  }
+  .filter-chip.active, .filter-chip:hover { background: rgba(107,127,89,0.14); color: var(--cream); border-color: var(--olive-light); }
+
+  .audio-alert { position: fixed; top: 18px; right: 18px; z-index: 50; display:none; align-items:center; gap:10px; background:var(--bg-card); border:1px solid var(--border); padding:12px 18px; border-radius:12px; box-shadow:var(--shadow); }
+  .audio-alert.show { display:flex; animation: fadeInUp 0.4s ease both; }
+</style>
+
+<div class="filter-bar fade-in-up">
+  <div class="filter-chip active" onclick="setFilter('todos', this)">Todos</div>
+  <div class="filter-chip" onclick="setFilter('pendente', this)">Pendentes</div>
+  <div class="filter-chip" onclick="setFilter('preparo', this)">Em Preparo</div>
+  <div class="filter-chip" onclick="setFilter('pronto', this)">Prontos</div>
+</div>
+
+<div id="kitchen-orders" class="kanban fade-in-up delay-1">
+  <div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);">
+    <div style="font-size:2rem;margin-bottom:12px;">♨</div>
+    <p>Carregando pedidos...</p>
+  </div>
+</div>
+
+<div class="audio-alert" id="audio-alert">
+  <span style="font-size:1.2rem;">🔔</span>
+  <span style="font-size:0.85rem;color:var(--cream);">Novo pedido recebido!</span>
+</div>
+
+<script>
+let currentFilter = 'todos';
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  loadOrders();
+}
+
+function formatBtn(status, itemStatus, itemId) {
+  const active = itemStatus === status ? 'active' : '';
+  return `<button class="status-btn ${status} ${active}" onclick="updateStatus(${itemId}, '${status}')">${status}</button>`;
+}
+
+async function loadOrders() {
+  const container = document.getElementById('kitchen-orders');
+  try {
+    const res = await fetch('/api/cozinha/pedidos?status=' + currentFilter);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (!data.length) {
+      container.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);"><div style="font-size:2rem;margin-bottom:12px;">✓</div><p>Nenhum item no momento. Aproveite o intervalo!</p></div>';
+      return;
+    }
+    container.innerHTML = data.map(o => `
+      <div class="order-card" data-pedido="${o.pedido_id}">
+        <div class="order-header">
+          <div class="order-mesa">Mesa ${o.mesa}</div>
+          <div class="order-time">${o.hora}</div>
+        </div>
+        <div class="order-body">
+          ${o.itens.map(i => `
+            <div class="item-row" data-item="${i.id}">
+              <div class="item-info">
+                <div class="item-name">${i.produto}</div>
+                <div class="item-qty">Quantidade: ${i.quantidade}</div>
+                ${i.observacao ? `<div class="item-obs">Obs: ${i.observacao}</div>` : ''}
+              </div>
+              <div class="item-actions">
+                ${formatBtn('pendente', i.status, i.id)}
+                ${formatBtn('preparo', i.status, i.id)}
+                ${formatBtn('pronto', i.status, i.id)}
+                ${formatBtn('entregue', i.status, i.id)}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    console.error('Erro carregando pedidos:', err);
+    container.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--text-muted);"><div style="font-size:2rem;margin-bottom:12px;">⚠</div><p>Erro ao carregar pedidos.<br><span style="font-size:0.78rem;">${err.message}</span></p></div>`;
+  }
+}
+
+async function updateStatus(itemId, status) {
+  try {
+    const res = await fetch('/api/cozinha/status_item', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({item_id: itemId, status: status})
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    loadOrders();
+  } catch (err) {
+    alert('Erro ao atualizar status: ' + err.message);
+  }
+}
+
+// Socket.IO real-time
+try {
+  if (window.socket) {
+    window.socket.emit('join', {room: 'cozinha'});
+    window.socket.on('novo_item', data => {
+      const alert = document.getElementById('audio-alert');
+      alert.classList.add('show');
+      setTimeout(() => alert.classList.remove('show'), 4000);
+      try { document.getElementById('alert-sound').play(); } catch(e){}
+      loadOrders();
+    });
+  }
+} catch(e) { console.log('Socket indisponível'); }
+
+loadOrders();
+setInterval(loadOrders, 10000);
+</script>
+{% endblock %}

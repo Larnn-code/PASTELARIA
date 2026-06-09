@@ -1,0 +1,289 @@
+{% set hide_sidebar = true %}
+{% extends "base.html" %}
+
+{% block title %}Cardápio · Mesa {{ mesa.numero }} · Pastelier{% endblock %}
+
+{% block login_content %}
+<style>
+  .cliente-wrap {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 24px 18px 120px;
+    position: relative; z-index: 2;
+  }
+  .cliente-header {
+    text-align: center; margin-bottom: 32px; padding-top: 12px;
+  }
+  .cliente-header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem; font-style: italic;
+    color: var(--cream); margin-bottom: 6px;
+  }
+  .cliente-header p {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.18em;
+    color: var(--olive-bright);
+  }
+  .mesa-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(107,127,89,0.12); border: 1px solid rgba(107,127,89,0.2);
+    padding: 8px 18px; border-radius: 50px; font-size: 0.82rem;
+    color: var(--cream); margin-bottom: 24px;
+  }
+  .cat-tabs {
+    display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 24px;
+    scrollbar-width: none;
+  }
+  .cat-tabs::-webkit-scrollbar { display: none; }
+  .cat-tab {
+    flex: 0 0 auto;
+    padding: 10px 18px; border-radius: 50px; border: 1px solid var(--border);
+    background: var(--bg-card); color: var(--text-muted); font-size: 0.82rem; font-weight: 500;
+    cursor: pointer; transition: var(--transition); user-select: none;
+  }
+  .cat-tab.active, .cat-tab:hover {
+    background: rgba(107,127,89,0.18); color: var(--cream); border-color: var(--olive-light);
+  }
+  .prod-list { display: flex; flex-direction: column; gap: 14px; }
+  .prod-row {
+    display: flex; align-items: flex-start; gap: 14px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 16px;
+    transition: var(--transition); position: relative; overflow: hidden;
+  }
+  .prod-row::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit;
+    background: linear-gradient(135deg, rgba(107,127,89,0.04), transparent 50%);
+    pointer-events: none;
+  }
+  .prod-row:hover { border-color: rgba(107,127,89,0.3); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+  .prod-emoji { font-size: 2rem; line-height: 1; flex-shrink: 0; margin-top: 2px; }
+  .prod-info { flex: 1; min-width: 0; }
+  .prod-title { font-weight: 600; color: var(--cream); font-size: 0.95rem; margin-bottom: 4px; }
+  .prod-desc { font-size: 0.78rem; color: var(--text-muted); line-height: 1.35; }
+  .prod-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .prod-price { font-family: 'Playfair Display', serif; font-size: 1.15rem; color: var(--olive-bright); }
+  .prod-add-btn {
+    width: 36px; height: 36px; border-radius: 10px; border: none;
+    background: var(--olive); color: var(--cream); font-size: 1.2rem; cursor: pointer;
+    display: grid; place-items: center; transition: var(--transition);
+  }
+  .prod-add-btn:hover { background: var(--olive-light); transform: scale(1.08); }
+
+  /* Floating basket */
+  .basket-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(20,20,20,0.92); backdrop-filter: blur(24px);
+    border-top: 1px solid var(--border); z-index: 30;
+    padding: 14px 18px 22px; display: flex; align-items: center; gap: 14px;
+  }
+  .basket-info { flex: 1; }
+  .basket-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); }
+  .basket-total { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--cream); }
+  .basket-btn {
+    background: linear-gradient(135deg, var(--olive), var(--olive-dark));
+    color: var(--cream); border: none; border-radius: 12px;
+    padding: 12px 22px; font-weight: 600; font-size: 0.88rem; cursor: pointer;
+  }
+  .call-waiter {
+    position: fixed; bottom: 90px; right: 18px; z-index: 25;
+    width: 52px; height: 52px; border-radius: 50%;
+    background: var(--bg-card); border: 1px solid var(--border);
+    color: var(--cream); font-size: 1.3rem; cursor: pointer;
+    display: grid; place-items: center; box-shadow: var(--shadow);
+    transition: var(--transition);
+  }
+  .call-waiter:hover { transform: scale(1.08); border-color: var(--olive-light); background: rgba(107,127,89,0.15); }
+
+  /* Modal produto */
+  .pmodal { position: fixed; inset: 0; z-index: 40; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.6); backdrop-filter: blur(6px); }
+  .pmodal.active { display: flex; }
+  .pmodal-card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0;
+    width: 100%; max-width: 600px; padding: 28px 24px 32px; animation: slideUp 0.35s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .pmodal-emoji { font-size: 3rem; text-align: center; margin-bottom: 12px; }
+  .pmodal-title { font-family: 'Playfair Display', serif; font-size: 1.4rem; text-align: center; color: var(--cream); margin-bottom: 4px; }
+  .pmodal-price { text-align: center; font-size: 1.1rem; color: var(--olive-bright); margin-bottom: 18px; }
+  .qty-row { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 18px; }
+  .qty-btn { width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--cream); font-size: 1.2rem; cursor: pointer; }
+  .qty-val { font-size: 1.3rem; font-weight: 600; color: var(--cream); min-width: 30px; text-align: center; }
+  .obs-box { margin-bottom: 18px; }
+  .obs-box label { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 6px; display: block; }
+  .obs-box textarea { width: 100%; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px; color: var(--text); padding: 10px 14px; font-family: 'Inter',sans-serif; font-size: 0.9rem; }
+  .add-full { width: 100%; padding: 14px; border-radius: 12px; border: none; background: linear-gradient(135deg, var(--olive), var(--olive-dark)); color: var(--cream); font-weight: 600; font-size: 1rem; cursor: pointer; }
+
+  .toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-20px);
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--cream);
+    padding: 12px 24px; border-radius: 12px; font-size: 0.9rem; z-index: 45;
+    opacity: 0; transition: all 0.3s ease; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+
+<div class="cliente-wrap">
+  <div class="cliente-header fade-in-up">
+    <div class="mesa-badge">◫ Mesa {{ mesa.numero }}</div>
+    <h1>Pastelier</h1>
+    <p>Gastronomia Artesanal</p>
+  </div>
+
+  <div class="cat-tabs fade-in-up delay-1" id="cat-tabs">
+    <div class="cat-tab active" onclick="filterCat('all', this)">Todos</div>
+    {% for cat in categorias %}
+    <div class="cat-tab" onclick="filterCat({{ cat.id }}, this)">{{ cat.nome }}</div>
+    {% endfor %}
+  </div>
+
+  <div id="products-area" class="prod-list fade-in-up delay-2">
+    {% for cat in categorias %}
+      {% for prod in cat.produtos %}
+        {% if prod.ativo %}
+        <div class="prod-row cat-prod" data-cat="{{ cat.id }}">
+          <span class="prod-emoji">{{ cat.produtos[0].imagem if cat.produtos else '🍽️' }}{{ cat.produtos[0].imagem if cat.produtos else '🍽️' }}{% set emoji = (cat.produtos|selectattr('imagem')|first) %}{{ cat.produtos[0].imagem }}</span>
+          <div class="prod-info">
+            <div class="prod-title">{{ prod.nome }}</div>
+            {% if prod.descricao %}<div class="prod-desc">{{ prod.descricao }}</div>{% endif %}
+            <div class="prod-meta">
+              <span class="prod-price">R$ {{ "%.2f"|format(prod.preco) }}</span>
+              <button class="prod-add-btn" onclick="openProd({{ prod.id }}, '{{ prod.nome|replace("'", "\\'") }}', {{ prod.preco }}, '{{ (cat.produtos|first).imagem }}')">+</button>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+  </div>
+</div>
+
+<button class="call-waiter" onclick="chamarGarcom()" title="Chamar garçom">🛎️</button>
+
+<div class="basket-bar">
+  <div class="basket-info">
+    <div class="basket-label">Seu pedido</div>
+    <div class="basket-total" id="basket-total">R$ 0,00</div>
+  </div>
+  <button class="basket-btn" onclick="document.getElementById('pedido-modal').classList.add('active')">Ver pedido</button>
+</div>
+
+<!-- Product Modal -->
+<div class="pmodal" id="prod-modal">
+  <div class="pmodal-card">
+    <div class="pmodal-emoji" id="pm-emoji">🥟</div>
+    <div class="pmodal-title" id="pm-name">Produto</div>
+    <div class="pmodal-price" id="pm-price">R$ 0,00</div>
+    <div class="qty-row">
+      <button class="qty-btn" onclick="changeQty(-1)">−</button>
+      <div class="qty-val" id="pm-qty">1</div>
+      <button class="qty-btn" onclick="changeQty(1)">+</button>
+    </div>
+    <div class="obs-box">
+      <label>Observação (opcional)</label>
+      <textarea rows="2" id="pm-obs" placeholder="Sem cebola, bem passado..."></textarea>
+    </div>
+    <button class="add-full" onclick="confirmAdd()">Adicionar ao pedido</button>
+    <button class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="document.getElementById('prod-modal').classList.remove('active')">Cancelar</button>
+  </div>
+</div>
+
+<!-- Order Modal -->
+<div class="pmodal" id="pedido-modal">
+  <div class="pmodal-card" style="max-height: 80vh; overflow-y: auto;">
+    <div class="pmodal-title" style="margin-bottom:14px;">Seu Pedido</div>
+    <div id="pedido-itens" style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;">
+      <p style="color:var(--text-muted);font-size:0.85rem;text-align:center;">Nenhum item adicionado ainda.</p>
+    </div>
+    <button class="add-full" onclick="document.getElementById('pedido-modal').classList.remove('active')">Continuar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let selectedProd = null;
+let currentQty = 1;
+
+function openProd(id, nome, preco, emoji) {
+  selectedProd = {id, nome, preco};
+  currentQty = 1;
+  document.getElementById('pm-name').textContent = nome;
+  document.getElementById('pm-price').textContent = 'R$ ' + preco.toFixed(2).replace('.',',');
+  document.getElementById('pm-emoji').textContent = emoji || '🥟';
+  document.getElementById('pm-qty').textContent = currentQty;
+  document.getElementById('pm-obs').value = '';
+  document.getElementById('prod-modal').classList.add('active');
+}
+
+function changeQty(delta) {
+  currentQty = Math.max(1, currentQty + delta);
+  document.getElementById('pm-qty').textContent = currentQty;
+}
+
+async function confirmAdd() {
+  const obs = document.getElementById('pm-obs').value;
+  const res = await fetch('/api/cliente/adicionar', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({produto_id: selectedProd.id, quantidade: currentQty, observacao: obs})
+  });
+  const data = await res.json();
+  if (data.success) {
+    document.getElementById('prod-modal').classList.remove('active');
+    showToast(currentQty + '× ' + selectedProd.nome + ' adicionado');
+    loadPedido();
+  }
+}
+
+async function loadPedido() {
+  const res = await fetch('/api/cliente/pedido');
+  const data = await res.json();
+  document.getElementById('basket-total').textContent = 'R$ ' + (data.total||0).toFixed(2).replace('.',',');
+  const container = document.getElementById('pedido-itens');
+  if (!data.itens || !data.itens.length) {
+    container.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;text-align:center;">Nenhum item adicionado ainda.</p>';
+    return;
+  }
+  container.innerHTML = data.itens.map(i => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--bg-elevated);border-radius:10px;">
+      <div>
+        <div style="font-weight:600;color:var(--cream);font-size:0.88rem;">${i.produto}</div>
+        ${i.observacao ? '<div style="font-size:0.72rem;color:var(--text-muted);">'+i.observacao+'</div>' : ''}
+        <div style="font-size:0.72rem;color:var(--olive-bright);margin-top:2px;">${i.status}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:0.78rem;color:var(--text-muted);">${i.quantidade}x</div>
+        <div style="font-weight:600;color:var(--cream);font-size:0.9rem;">R$ ${i.subtotal.toFixed(2).replace('.',',')}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function chamarGarcom() {
+  const res = await fetch('/api/cliente/chamar_garcom', {method:'POST'});
+  const data = await res.json();
+  showToast(data.message || 'Garçom chamado!');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function filterCat(catId, el) {
+  document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.cat-prod').forEach(p => {
+    p.style.display = (catId === 'all' || p.dataset.cat == catId) ? 'flex' : 'none';
+  });
+}
+
+loadPedido();
+setInterval(loadPedido, 8000);
+
+// Close modals on overlay click
+['prod-modal','pedido-modal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => { if (e.target.id === id) document.getElementById(id).classList.remove('active'); });
+});
+</script>
+{% endblock %}
